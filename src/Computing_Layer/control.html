@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart Tracking Control System</title>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2234;
+            --accent-cyan: #00d4ff;
+            --accent-magenta: #ff006e;
+            --accent-green: #00ff88;
+            --accent-orange: #ff9500;
+            --text-primary: #f0f4f8;
+            --text-secondary: #8892a4;
+            --border-color: #2a3548;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        @font-face {
+            font-family: 'JetBrains Mono';
+            src: local('JetBrains Mono'), local('Consolas'), local('Monaco');
+        }
+        
+        body {
+            font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+            background: var(--bg-primary);
+            background-image: 
+                radial-gradient(ellipse at 20% 80%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(255, 0, 110, 0.06) 0%, transparent 50%),
+                linear-gradient(180deg, var(--bg-primary) 0%, #0d1220 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+        
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+        }
+        
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .status-badge::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-connecting { background: rgba(255, 149, 0, 0.15); color: var(--accent-orange); }
+        .status-connecting::before { background: var(--accent-orange); }
+        .status-connected { background: rgba(0, 255, 136, 0.15); color: var(--accent-green); }
+        .status-connected::before { background: var(--accent-green); }
+        .status-error { background: rgba(255, 0, 110, 0.15); color: var(--accent-magenta); }
+        .status-error::before { background: var(--accent-magenta); }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+        
+        /* Mode Toggle */
+        .mode-toggle {
+            display: flex;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 4px;
+        }
+        
+        .mode-btn {
+            padding: 10px 24px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .mode-btn.active {
+            background: var(--accent-cyan);
+            color: var(--bg-primary);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+        }
+        
+        .mode-btn:hover:not(.active) {
+            color: var(--text-primary);
+        }
+        
+        /* Control Buttons */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+        
+        .control-btn {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.15s;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        .control-btn span {
+            font-size: 10px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .control-btn:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 212, 255, 0.1);
+        }
+        
+        .control-btn:active, .control-btn.active {
+            background: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+            color: var(--bg-primary);
+            transform: scale(0.95);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+        }
+        
+        .control-btn:active span, .control-btn.active span {
+            color: var(--bg-primary);
+        }
+        
+        #btn-f { grid-column: 2; }
+        #btn-l { grid-column: 1; grid-row: 2; }
+        #btn-r { grid-column: 3; grid-row: 2; }
+        #btn-b { grid-column: 2; grid-row: 3; }
+        
+        /* Distance Display */
+        .distance-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .distance-value.hz { color: var(--accent-orange); }
+        
+        .distance-item {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .distance-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+        
+        .distance-value {
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .distance-value.valid { color: var(--accent-green); }
+        .distance-value.invalid { color: var(--accent-magenta); }
+        
+        .distance-unit {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-left: 4px;
+        }
+        
+        /* Canvas Visualization */
+        #visualization {
+            width: 100%;
+            height: 350px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        
+        /* State Display */
+        .state-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .state-item {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+        
+        .state-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .state-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            margin-top: 4px;
+        }
+        
+        /* Log Output */
+        .log-output {
+            height: 200px;
+            overflow-y: auto;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+        
+        .log-output::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .log-output::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .log-output::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        
+        .log-entry {
+            color: var(--text-secondary);
+        }
+        
+        .log-entry.info { color: var(--accent-cyan); }
+        .log-entry.success { color: var(--accent-green); }
+        .log-entry.error { color: var(--accent-magenta); }
+        
+        /* Auto Mode Panel */
+        .auto-panel {
+            display: none;
+        }
+        
+        .auto-panel.active {
+            display: block;
+        }
+        
+        .manual-panel.hidden {
+            display: none;
+        }
+        
+        /* EKF Parameters */
+        .param-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .param-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .param-item label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+        
+        .param-item input {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+        }
+        
+        .param-item input:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+        
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛒 Cart Tracking System</h1>
+            <div id="status" class="status-badge status-connecting">Connecting...</div>
+        </header>
+        
+        <!-- Mode Selection -->
+        <div class="card" style="grid-column: 1 / -1;">
+            <div class="mode-toggle" style="justify-content: center;">
+                <button id="mode-manual" class="mode-btn active" onclick="setMode('manual')">📍 Manual Control</button>
+                <button id="mode-auto" class="mode-btn" onclick="setMode('auto')">🎯 Auto Follow</button>
+            </div>
+        </div>
+        
+        <!-- Left Column -->
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+            <!-- Manual Controls -->
+            <div id="manual-panel" class="card manual-panel">
+                <div class="card-header">
+                    <span class="card-title">Direction Control</span>
+                    <span style="font-size: 11px; color: var(--text-secondary);">Arrow Keys / WASD</span>
+                </div>
+                <div class="controls">
+                    <button id="btn-f" class="control-btn" data-command="f">↑<span>FWD</span></button>
+                    <button id="btn-l" class="control-btn" data-command="l">←<span>LEFT</span></button>
+                    <button id="btn-r" class="control-btn" data-command="r">→<span>RIGHT</span></button>
+                    <button id="btn-b" class="control-btn" data-command="b">↓<span>BWD</span></button>
+                </div>
+            </div>
+            
+            <!-- Distance Display -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">UWB Distances</span>
+                </div>
+                <div class="distance-grid">
+                    <div class="distance-item">
+                        <div class="distance-label">Data Rate</div>
+                        <div id="data-rate" class="distance-value hz">0<span class="distance-unit">Hz</span></div>
+                    </div>
+                    <div class="distance-item">
+                        <div class="distance-label">Anchor A</div>
+                        <div id="dist-a" class="distance-value invalid">--<span class="distance-unit">m</span></div>
+                    </div>
+                    <div class="distance-item">
+                        <div class="distance-label">Anchor B</div>
+                        <div id="dist-b" class="distance-value invalid">--<span class="distance-unit">m</span></div>
+                    </div>
+                    <div class="distance-item">
+                        <div class="distance-label">Anchor C</div>
+                        <div id="dist-c" class="distance-value invalid">--<span class="distance-unit">m</span></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- EKF State -->
+            <div id="auto-state-panel" class="card auto-panel">
+                <div class="card-header">
+                    <span class="card-title">Target State (EKF)</span>
+                </div>
+                <div class="state-grid">
+                    <div class="state-item">
+                        <div class="state-label">Position X</div>
+                        <div id="state-x" class="state-value">0.00 m</div>
+                    </div>
+                    <div class="state-item">
+                        <div class="state-label">Position Y</div>
+                        <div id="state-y" class="state-value">0.00 m</div>
+                    </div>
+                    <div class="state-item">
+                        <div class="state-label">Distance</div>
+                        <div id="state-dist" class="state-value">0.00 m</div>
+                    </div>
+                    <div class="state-item">
+                        <div class="state-label">Heading Error</div>
+                        <div id="state-heading" class="state-value">0.0°</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column -->
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+            <!-- Visualization -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Visualization</span>
+                </div>
+                <canvas id="visualization"></canvas>
+            </div>
+            
+            <!-- Log Output -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">System Log</span>
+                </div>
+                <div id="log-output" class="log-output"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===================================================================
+        //                         Global Variables
+        // ===================================================================
+        const statusDisplay = document.getElementById('status');
+        const logOutput = document.getElementById('log-output');
+        let ws;
+        let currentMode = 'manual';
+        let isMoving = false;
+
+        let lastMsgTime = 0;    // Last time a message was received
+        let currentHz = 0;      // Current Hz (filtered)
+        
+        // UWB distances
+        let distances = { d_A: null, d_B: null, d_C: null };
+        
+        // Anchor coordinates (unit: m, centroid of triangle as origin)
+        // Side = 23cm = 0.23m
+        const ANCHORS = {
+            A: { x: 0, y: -0.115 },
+            B: { x: -0.115, y: 0.0664 },  
+            C: { x: 0.115, y: 0.0664 }
+        };
+
+        let rawPosition = { x: 0, y: 0 };
+        
+        // EKF state
+        let ekfState = {
+            x: 0,      // Position X
+            y: 0,      // Position Y
+            vx: 0,     // Velocity X
+            vy: 0      // Velocity Y
+        };
+        
+        // EKF covariance matrix
+        let P = [
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1]
+        ];
+        
+        // EKF parameters
+        // TODO: Modify to your EKF parameters
+        const EKF_PARAMS = {
+            dt: 0.05,           // 時間步長 (50ms)
+            processNoise: 0.1,  // 過程噪聲
+            measureNoise: 0.05  // 測量噪聲
+        };
+
+        // const EKF_PARAMS = {
+        //     dt: 0.05,           // 時間步長 (50ms)
+        //     processNoise: 0.01,  // 過程噪聲
+        //     measureNoise: 0.5  // 測量噪聲
+        // };
+        
+        // Trajectory history
+        let trajectory = [];
+        const MAX_TRAJECTORY_POINTS = 100;
+        
+        // ===================================================================
+        //                         WebSocket Connection
+        // ===================================================================
+        function connect() {
+            log('Connecting to WebSocket server...', 'info');
+            
+            // TODO: Change to your WebSocket server address
+            ws = new WebSocket("ws://10.5.1.184:8765");
+            
+            ws.onopen = () => {
+                log('WebSocket connected!', 'success');
+                statusDisplay.textContent = 'Connected';
+                statusDisplay.className = 'status-badge status-connected';
+                
+                // Send initialization message
+                sendJSON({ type: 'hello', device: 'laptop' });
+            };
+            
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleMessage(data);
+                } catch (e) {
+                    log('Received: ' + event.data);
+                }
+            };
+            
+            ws.onclose = () => {
+                log('WebSocket disconnected. Reconnecting in 3s...', 'error');
+                statusDisplay.textContent = 'Disconnected';
+                statusDisplay.className = 'status-badge status-error';
+                setTimeout(connect, 3000);
+            };
+            
+            ws.onerror = (error) => {
+                log('WebSocket error!', 'error');
+                statusDisplay.textContent = '連接錯誤';
+                statusDisplay.className = 'status-badge status-error';
+            };
+        }
+        
+        function sendJSON(obj) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(obj));
+            }
+        }
+        
+        // ===================================================================
+        //                         Message Handling
+        // ===================================================================
+        function handleMessage(data) {
+            if (data.type === 'distances') {
+                // Calculate Hz logic
+                const now = performance.now();
+                if (lastMsgTime > 0) {
+                    const dt = now - lastMsgTime; // 毫秒差
+                    if (dt > 0) {
+                        const instHz = 1000 / dt; // 瞬時 Hz
+
+                        // Use a simple low pass filter to make the display more stable
+                        // 0.1 means new data weight 10%, old data 90% (smaller value = smoother)
+                        if (currentHz === 0) currentHz = instHz;
+                        else currentHz = currentHz * 0.9 + instHz * 0.1;
+
+                        // Update UI
+                        document.getElementById('data-rate').innerHTML = 
+                            `${currentHz.toFixed(1)}<span class="distance-unit">Hz</span>`;
+                    }
+                }
+                lastMsgTime = now;
+                
+                // Update distance display
+                distances.d_A = data.d_A;
+                distances.d_B = data.d_B;
+                distances.d_C = data.d_C;
+                updateDistanceDisplay();
+                
+                // Auto-Follow mode: perform localization and control
+                if (currentMode === 'auto') {
+                    processAutoFollow();
+                }
+            }
+        }
+        
+        // ===================================================================
+        //                         Mode Switching
+        // ===================================================================
+        function setMode(mode) {
+            currentMode = mode;
+            
+            // Update button style
+            document.getElementById('mode-manual').classList.toggle('active', mode === 'manual');
+            document.getElementById('mode-auto').classList.toggle('active', mode === 'auto');
+            
+            // Update panel display
+            document.getElementById('manual-panel').classList.toggle('hidden', mode === 'auto');
+            document.querySelectorAll('.auto-panel').forEach(el => {
+                el.classList.toggle('active', mode === 'auto');
+            });
+            
+            // Notify ESP32
+            sendJSON({ type: 'mode', mode: mode });
+            
+            log(`Mode switched to: ${mode.toUpperCase()}`, 'info');
+            
+            // Reset EKF
+            if (mode === 'auto') {
+                resetEKF();
+            }
+        }
+        
+        // ===================================================================
+        //                         Manual Control
+        // ===================================================================
+        function startMove(command) {
+            if (!isMoving) {
+                isMoving = true;
+                sendJSON({ type: 'cmd', cmd: command });
+                highlightButton(command, true);
+                log(`Command: ${command.toUpperCase()}`);
+            }
+        }
+        
+        function stopMove() {
+            if (isMoving) {
+                isMoving = false;
+                sendJSON({ type: 'cmd', cmd: 's' });
+                clearHighlights();
+            }
+        }
+        
+        function highlightButton(command, isActive) {
+            const btn = document.querySelector(`.control-btn[data-command="${command}"]`);
+            if (btn) {
+                btn.classList.toggle('active', isActive);
+            }
+        }
+        
+        function clearHighlights() {
+            document.querySelectorAll('.control-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+        }
+        
+        // Mouse/Touch events
+        document.querySelectorAll('.control-btn').forEach(button => {
+            const command = button.dataset.command;
+            
+            button.addEventListener('mousedown', () => startMove(command));
+            button.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                startMove(command);
+            });
+            
+            button.addEventListener('mouseup', stopMove);
+            button.addEventListener('touchend', stopMove);
+            button.addEventListener('mouseleave', stopMove);
+        });
+        
+        // Keyboard events
+        const keyMap = {
+            'ArrowUp': 'f', 'w': 'f', 'W': 'f',
+            'ArrowDown': 'b', 's': 'b', 'S': 'b',
+            'ArrowLeft': 'l', 'a': 'l', 'A': 'l',
+            'ArrowRight': 'r', 'd': 'r', 'D': 'r'
+        };
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat || currentMode !== 'manual') return;
+            const command = keyMap[e.key];
+            if (command) {
+                e.preventDefault();
+                startMove(command);
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (currentMode !== 'manual') return;
+            const command = keyMap[e.key];
+            if (command) {
+                e.preventDefault();
+                stopMove();
+            }
+        });
+        
+        // ===================================================================
+        //                         Auto-Follow Processing
+        // ===================================================================
+        function processAutoFollow() {
+            
+            // Step 1: NLLS geometric solution
+            const position = solveNLLS(distances);
+            
+            if (position) {
+                rawPosition = position;
+                // Step 2: EKF state estimation
+                ekfPredict();
+                ekfUpdate(position.x, position.y);
+                
+                // Step 3: Calculate control variables
+                const distance = Math.sqrt(ekfState.x * ekfState.x + ekfState.y * ekfState.y);
+                const headingError = Math.atan2(ekfState.x, ekfState.y) * 180 / Math.PI;
+                                
+                // Step 4: Send control command to ESP32
+                sendJSON({
+                    type: 'ctrl',
+                    distance: distance,
+                    heading_error: headingError
+                });
+                
+                // Update display
+                updateStateDisplay(distance, headingError);
+                
+                // Record trajectory
+                trajectory.push({ x: ekfState.x, y: ekfState.y });
+                if (trajectory.length > MAX_TRAJECTORY_POINTS) {
+                    trajectory.shift();
+                }
+            }
+            
+            // Update visualization
+            drawVisualization();
+        }
+        
+        // ===================================================================
+        //                         NLLS Geometric Solution
+        // ===================================================================
+        function solveNLLS(dist) {
+            // Check distance validity
+            if (dist.d_A === null || dist.d_B === null || dist.d_C === null) {
+                return null;
+            }
+            
+            // Use Gradient Descent to solve
+            // TODO
+            let x = 0, y = 1.0;
+            const learningRate = 0.05;
+            const iterations = 100;
+            
+            for (let i = 0; i < iterations; i++) {
+                // Calculate distance from current position to each Anchor
+                const dA = Math.sqrt((x - ANCHORS.A.x) ** 2 + (y - ANCHORS.A.y) ** 2);
+                const dB = Math.sqrt((x - ANCHORS.B.x) ** 2 + (y - ANCHORS.B.y) ** 2);
+                const dC = Math.sqrt((x - ANCHORS.C.x) ** 2 + (y - ANCHORS.C.y) ** 2);
+                
+                // Calculate error
+                const errA = dA - dist.d_A;
+                const errB = dB - dist.d_B;
+                const errC = dC - dist.d_C;
+                
+                // Calculate gradient
+                let gradX = 0, gradY = 0;
+                
+                if (dA > 0.001) {
+                    gradX += errA * (x - ANCHORS.A.x) / dA;
+                    gradY += errA * (y - ANCHORS.A.y) / dA;
+                }
+                if (dB > 0.001) {
+                    gradX += errB * (x - ANCHORS.B.x) / dB;
+                    gradY += errB * (y - ANCHORS.B.y) / dB;
+                }
+                if (dC > 0.001) {
+                    gradX += errC * (x - ANCHORS.C.x) / dC;
+                    gradY += errC * (y - ANCHORS.C.y) / dC;
+                }
+                
+                // Update position
+                x -= learningRate * gradX;
+                y -= learningRate * gradY;
+            }
+            
+            return { x, y };
+        }
+        
+        // ===================================================================
+        //                         EKF State Estimation
+        // ===================================================================
+        function resetEKF() {
+            ekfState = { x: 0.5, y: 0, vx: 0, vy: 0 };
+            P = [
+                [1, 0, 0, 0],
+                [0, 1, 0, 0],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1]
+            ];
+            trajectory = [];
+        }
+        
+        function ekfPredict() {
+            const dt = EKF_PARAMS.dt;
+            const q = EKF_PARAMS.processNoise;
+            
+            // State prediction: x' = x + vx*dt, y' = y + vy*dt
+            ekfState.x += ekfState.vx * dt;
+            ekfState.y += ekfState.vy * dt;
+            
+            // Covariance prediction: P' = F*P*F' + Q
+            const F = [
+                [1, 0, dt, 0],
+                [0, 1, 0, dt],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1]
+            ];
+            
+            const Q = [
+                [q*dt, 0, 0, 0],
+                [0, q*dt, 0, 0],
+                [0, 0, q, 0],
+                [0, 0, 0, q]
+            ];
+            
+            P = matAdd(matMul(matMul(F, P), matTranspose(F)), Q);
+        }
+        
+        function ekfUpdate(measX, measY) {
+            const r = EKF_PARAMS.measureNoise;
+            
+            // Measurement matrix
+            const H = [
+                [1, 0, 0, 0],
+                [0, 1, 0, 0]
+            ];
+            
+            // Measurement noise
+            const R = [
+                [r, 0],
+                [0, r]
+            ];
+            
+            // Innovation: y = z - H*x
+            const innovation = [
+                measX - ekfState.x,
+                measY - ekfState.y
+            ];
+            
+            // Innovation covariance: S = H*P*H' + R
+            const S = matAdd(matMul(matMul(H, P), matTranspose(H)), R);
+            
+            // Kalman gain: K = P*H'*inv(S)
+            const K = matMul(matMul(P, matTranspose(H)), matInv2x2(S));
+            
+            // State update: x = x + K*y
+            const Ky = matMulVec(K, innovation);
+            ekfState.x += Ky[0];
+            ekfState.y += Ky[1];
+            ekfState.vx += Ky[2];
+            ekfState.vy += Ky[3];
+            
+            // Covariance update: P = (I - K*H)*P
+            const I = [
+                [1, 0, 0, 0],
+                [0, 1, 0, 0],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1]
+            ];
+            const KH = matMul(K, H);
+            P = matMul(matSub(I, KH), P);
+        }
+        
+        // Matrix operation helper functions
+        function matMul(A, B) {
+            const rowsA = A.length, colsA = A[0].length;
+            const rowsB = B.length, colsB = B[0].length;
+            const C = Array(rowsA).fill().map(() => Array(colsB).fill(0));
+            for (let i = 0; i < rowsA; i++) {
+                for (let j = 0; j < colsB; j++) {
+                    for (let k = 0; k < colsA; k++) {
+                        C[i][j] += A[i][k] * B[k][j];
+                    }
+                }
+            }
+            return C;
+        }
+        
+        function matMulVec(A, v) {
+            return A.map(row => row.reduce((sum, val, i) => sum + val * v[i], 0));
+        }
+        
+        function matAdd(A, B) {
+            return A.map((row, i) => row.map((val, j) => val + B[i][j]));
+        }
+        
+        function matSub(A, B) {
+            return A.map((row, i) => row.map((val, j) => val - B[i][j]));
+        }
+        
+        function matTranspose(A) {
+            return A[0].map((_, i) => A.map(row => row[i]));
+        }
+        
+        function matInv2x2(M) {
+            const det = M[0][0] * M[1][1] - M[0][1] * M[1][0];
+            if (Math.abs(det) < 1e-10) return [[1, 0], [0, 1]];
+            return [
+                [M[1][1] / det, -M[0][1] / det],
+                [-M[1][0] / det, M[0][0] / det]
+            ];
+        }
+        
+        // ===================================================================
+        //                         UI Update
+        // ===================================================================
+        function updateDistanceDisplay() {
+            ['A', 'B', 'C'].forEach(anchor => {
+                const el = document.getElementById(`dist-${anchor.toLowerCase()}`);
+                const value = distances[`d_${anchor}`];
+                
+                if (value !== null && !isNaN(value)) {
+                    el.innerHTML = `${value.toFixed(2)}<span class="distance-unit">m</span>`;
+                    el.className = 'distance-value valid';
+                } else {
+                    el.innerHTML = `--<span class="distance-unit">m</span>`;
+                    el.className = 'distance-value invalid';
+                }
+            });
+        }
+        
+        function updateStateDisplay(distance, headingError) {
+            document.getElementById('state-x').textContent = `${ekfState.x.toFixed(3)} m`;
+            document.getElementById('state-y').textContent = `${ekfState.y.toFixed(3)} m`;
+            document.getElementById('state-dist').textContent = `${distance.toFixed(3)} m`;
+            document.getElementById('state-heading').textContent = `${headingError.toFixed(1)}°`;
+        }
+        
+        function log(message, type = '') {
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const time = new Date().toLocaleTimeString();
+            entry.textContent = `[${time}] ${message}`;
+            logOutput.appendChild(entry);
+            logOutput.scrollTop = logOutput.scrollHeight;
+            
+            // Limit log entries
+            while (logOutput.children.length > 100) {
+                logOutput.removeChild(logOutput.firstChild);
+            }
+        }
+        
+        // ===================================================================
+        //                         Visualization
+        // ===================================================================
+        function drawVisualization() {
+            const canvas = document.getElementById('visualization');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            
+            const width = rect.width;
+            const height = rect.height;
+            
+            // Clear canvas
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Coordinate transform (world coordinates -> canvas coordinates)
+            const scale = Math.min(width, height) / 3;  // 3m 範圍
+            const cx = width / 2;
+            const cy = height / 2;
+            
+            const toCanvas = (x, y) => ({
+                x: cx + x * scale,
+                y: cy - y * scale  // Y 軸翻轉
+            });
+            
+            // Draw grid
+            ctx.strokeStyle = '#1f2937';
+            ctx.lineWidth = 1;
+            for (let i = -2; i <= 2; i += 0.5) {
+                const p1 = toCanvas(i, -2);
+                const p2 = toCanvas(i, 2);
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+                
+                const p3 = toCanvas(-2, i);
+                const p4 = toCanvas(2, i);
+                ctx.beginPath();
+                ctx.moveTo(p3.x, p3.y);
+                ctx.lineTo(p4.x, p4.y);
+                ctx.stroke();
+            }
+            
+            // Draw axes
+            ctx.strokeStyle = '#374151';
+            ctx.lineWidth = 2;
+            const origin = toCanvas(0, 0);
+            const xEnd = toCanvas(2, 0);
+            const yEnd = toCanvas(0, 2);
+            
+            ctx.beginPath();
+            ctx.moveTo(origin.x, origin.y);
+            ctx.lineTo(xEnd.x, xEnd.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(origin.x, origin.y);
+            ctx.lineTo(yEnd.x, yEnd.y);
+            ctx.stroke();
+            
+            // Draw chassis (triangle)
+            ctx.strokeStyle = '#00d4ff';
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.1)';
+            ctx.lineWidth = 2;
+            
+            const pA = toCanvas(ANCHORS.A.x, ANCHORS.A.y);
+            const pB = toCanvas(ANCHORS.B.x, ANCHORS.B.y);
+            const pC = toCanvas(ANCHORS.C.x, ANCHORS.C.y);
+            
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y);
+            ctx.lineTo(pB.x, pB.y);
+            ctx.lineTo(pC.x, pC.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Draw Anchor points
+            [['A', pA, '#ff006e'], ['B', pB, '#00ff88'], ['C', pC, '#ff9500']].forEach(([label, pos, color]) => {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#f0f4f8';
+                ctx.font = '12px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, pos.x, pos.y - 14);
+            });
+            
+            // Draw ranging circles
+            if (currentMode === 'auto') {
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 10;
+                
+                if (distances.d_A !== null) {
+                    ctx.strokeStyle = 'rgba(255, 0, 110, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(pA.x, pA.y, distances.d_A * scale, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                if (distances.d_B !== null) {
+                    ctx.strokeStyle = 'rgba(0, 255, 136, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(pB.x, pB.y, distances.d_B * scale, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                if (distances.d_C !== null) {
+                    ctx.strokeStyle = 'rgba(255, 149, 0, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(pC.x, pC.y, distances.d_C * scale, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.setLineDash([]);
+            }
+            
+            // Draw trajectory
+            if (trajectory.length > 1) {
+                ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                
+                trajectory.forEach((point, i) => {
+                    const p = toCanvas(point.x, point.y);
+                    if (i === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                
+                ctx.stroke();
+            }
+
+            // Draw original NLLS solution (red) TODO
+            // if (currentMode === 'auto' && rawPosition) {
+            //     const raw = toCanvas(rawPosition.x, rawPosition.y);
+            //     ctx.strokeStyle = '#ff3333';
+            //     ctx.lineWidth = 50;
+            //     // 畫一個 X
+            //     ctx.beginPath();
+            //     ctx.moveTo(raw.x - 5, raw.y - 5); ctx.lineTo(raw.x + 5, raw.y + 5);
+            //     ctx.moveTo(raw.x + 5, raw.y - 5); ctx.lineTo(raw.x - 5, raw.y + 5);
+            //     ctx.stroke();
+            // }
+            
+            // Draw target estimation point
+            if (currentMode === 'auto' && (ekfState.x !== 0 || ekfState.y !== 0)) {
+                const target = toCanvas(ekfState.x, ekfState.y);
+                
+                // 發光效果
+                const gradient = ctx.createRadialGradient(target.x, target.y, 0, target.x, target.y, 20);
+                gradient.addColorStop(0, 'rgba(0, 255, 136, 0.8)');
+                gradient.addColorStop(1, 'rgba(0, 255, 136, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, 20, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 目標點
+                ctx.fillStyle = '#00ff88';
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 十字準星
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(target.x - 12, target.y);
+                ctx.lineTo(target.x - 6, target.y);
+                ctx.moveTo(target.x + 6, target.y);
+                ctx.lineTo(target.x + 12, target.y);
+                ctx.moveTo(target.x, target.y - 12);
+                ctx.lineTo(target.x, target.y - 6);
+                ctx.moveTo(target.x, target.y + 6);
+                ctx.lineTo(target.x, target.y + 12);
+                ctx.stroke();
+                
+                // 標籤
+                ctx.fillStyle = '#f0f4f8';
+                ctx.font = '11px JetBrains Mono';
+                ctx.textAlign = 'left';
+                ctx.fillText(`(${ekfState.x.toFixed(2)}, ${ekfState.y.toFixed(2)})`, target.x + 15, target.y + 4);
+            }
+            
+            // Draw heading direction indicator
+            const headingEnd = toCanvas(0, 0.3);
+            ctx.strokeStyle = '#00d4ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(origin.x, origin.y);
+            ctx.lineTo(headingEnd.x, headingEnd.y);
+            ctx.stroke();
+            
+            // Arrow
+            ctx.fillStyle = '#00d4ff';
+            ctx.beginPath();
+            ctx.moveTo(headingEnd.x, headingEnd.y - 10);
+            ctx.lineTo(headingEnd.x - 5, headingEnd.y + 5);
+            ctx.lineTo(headingEnd.x + 5, headingEnd.y + 5);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        // ===================================================================
+        //                         Initialization
+        // ===================================================================
+        function init() {
+            connect();
+            drawVisualization();
+            
+            // 定時重繪
+            setInterval(drawVisualization, 100);
+        }
+        
+        window.addEventListener('load', init);
+        window.addEventListener('resize', drawVisualization);
+    </script>
+</body>
+</html>
